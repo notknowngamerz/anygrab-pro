@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AnyGrab Speed Test</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --canvas: #06070c;
+    --surface: rgba(255, 255, 255, 0.035);
+    --line: rgba(255, 255, 255, 0.09);
+    --ink: #eef1f9;
+    --muted: #8b91a8;
+    --brand: #6366f1;
+    --accent: #22d3ee;
+    --good: #34d399;
+    --warn: #fbbf24;
+    --bad: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html, body { min-height: 100%; }
+  body {
+    margin: 0;
+    padding: 34px 18px 48px;
+    background:
+      radial-gradient(120% 85% at 50% -15%, #141735 0%, #080a12 46%, var(--canvas) 100%);
+    color: var(--ink);
+    font-family: "Segoe UI Variable Display", "Segoe UI", ui-sans-serif, system-ui,
+      -apple-system, "Helvetica Neue", Arial, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { width: min(760px, 100%); margin: 0 auto; }
+
+  header { text-align: center; margin-bottom: 22px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 7px;
+    border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03);
+    border-radius: 999px; padding: 6px 12px;
+    font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.45);
+  }
+  .badge i {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); box-shadow: 0 0 10px var(--accent);
+  }
+  h1 {
+    margin: 12px 0 0; font-size: clamp(26px, 5vw, 38px);
+    line-height: 1.05; letter-spacing: -0.04em; font-weight: 650;
+  }
+  h1 span {
+    background: linear-gradient(100deg, #c7d2fe, #a5b4fc 35%, #67e8f9);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  header p { margin: 10px auto 0; max-width: 520px; color: var(--muted); font-size: 13px; }
+
+  .panel {
+    background: linear-gradient(172deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+    border: 1px solid var(--line); border-radius: 20px;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 30px 60px -50px #000;
+  }
+
+  .controls { padding: 14px; display: flex; flex-wrap: wrap; gap: 9px; align-items: center; }
+  select, input {
+    font: inherit; color: var(--ink);
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid var(--line); border-radius: 10px;
+    padding: 9px 11px; font-size: 12.5px; outline: none;
+    transition: border-color 0.18s, box-shadow 0.18s;
+  }
+  select:focus-visible, input:focus-visible {
+    border-color: rgba(129, 140, 248, 0.7);
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+  }
+  input { flex: 1 1 260px; min-width: 0; }
+  input::placeholder { color: rgba(255, 255, 255, 0.25); }
+  input[hidden] { display: none; }
+
+  button {
+    font: inherit; font-size: 12.5px; font-weight: 650; color: #fff;
+    border: 0; border-radius: 10px; padding: 9px 18px; cursor: pointer;
+    background-image: linear-gradient(118deg, #6366f1, #8b5cf6 55%, #4d6bff);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 12px 28px -14px rgba(99, 102, 241, 0.9);
+    transition: filter 0.18s, transform 0.12s;
+    white-space: nowrap;
+  }
+  button:hover { filter: brightness(1.12); }
+  button:active { transform: translateY(1px); }
+  button.stop {
+    background-image: linear-gradient(118deg, #f43f5e, #e11d48);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 12px 28px -14px rgba(244, 63, 94, 0.9);
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; filter: none; }
+
+  .hero {
+    position: relative; margin-top: 14px; padding: 8px 12px 4px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  #gauge { width: min(400px, 100%); height: 196px; display: block; }
+  .readout {
+    position: absolute; left: 50%; top: 96px; transform: translateX(-50%);
+    text-align: center; pointer-events: none; width: 100%;
+  }
+  .readout .value {
+    font-size: clamp(38px, 8vw, 54px); font-weight: 700; letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums; line-height: 1;
+  }
+  .readout .unit { margin-top: 5px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .readout .unit strong { color: rgba(255, 255, 255, 0.72); font-weight: 600; }
+
+  .stats {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px;
+    background: var(--line); border-top: 1px solid var(--line);
+    border-radius: 0 0 20px 20px; overflow: hidden;
+  }
+  .stat { background: #0a0c14; padding: 13px 14px; }
+  .stat b {
+    display: block; font-size: 9px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.28); font-weight: 600;
+  }
+  .stat span {
+    display: block; margin-top: 6px; font-size: 16px; font-weight: 650;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+  }
+  .stat small { color: var(--muted); font-size: 10.5px; font-weight: 500; }
+
+  .chart-card { margin-top: 14px; padding: 14px; }
+  .chart-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.3); margin-bottom: 8px;
+  }
+  #chart { width: 100%; height: 132px; display: block; }
+
+  .statusrow {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin-top: 12px; padding: 0 4px; color: var(--muted); font-size: 12px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); flex: 0 0 auto; }
+  .dot.live { background: var(--good); box-shadow: 0 0 10px var(--good); animation: pulse 1.4s ease-in-out infinite; }
+  .dot.err { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+  .dot.done { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .statusrow .spacer { flex: 1; }
+  .progress { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; flex: 1 1 160px; }
+  .progress > i {
+    display: block; height: 100%; width: 0%;
+    background-image: linear-gradient(90deg, #6366f1, #a855f7 55%, #22d3ee);
+    transition: width 0.16s linear;
+  }
+  .note { margin: 16px auto 0; max-width: 620px; text-align: center; font-size: 11px; line-height: 1.6; color: rgba(255, 255, 255, 0.3); }
+  .note code { color: rgba(255, 255, 255, 0.5); font-family: "Cascadia Code", ui-monospace, Consolas, monospace; }
+  @media (max-width: 560px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .controls button { flex: 1 1 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="badge"><i></i> AnyGrab network meter</div>
+    <h1>How fast can <span>AnyGrab</span> pull?</h1>
+    <p>Measure real download throughput from this machine. Use a preset for a clean
+       internet benchmark, or paste any direct file/video URL to test that CDN.</p>
+  </header>
+
+  <section class="panel">
+    <div class="controls">
+      <select id="preset" aria-label="Test size">
+        <option value="10">10 MB</option>
+        <option value="25" selected>25 MB</option>
+        <option value="50">50 MB</option>
+        <option value="100">100 MB</option>
+        <option value="250">250 MB</option>
+        <option value="custom">Custom URL…</option>
+      </select>
+      <input id="customUrl" type="url" hidden spellcheck="false"
+             placeholder="https://example.com/video.mp4" aria-label="Custom test URL" />
+      <select id="limit" aria-label="Time limit">
+        <option value="8">8 s test</option>
+        <option value="15" selected>15 s test</option>
+        <option value="30">30 s test</option>
+        <option value="0">Full file</option>
+      </select>
+      <button id="run" type="button">Start test</button>
+    </div>
+
+    <div class="hero">
+      <canvas id="gauge" aria-hidden="true"></canvas>
+      <div class="readout">
+        <div class="value" id="speedValue">0.0</div>
+        <div class="unit"><strong id="speedMbps">0.0 Mbps</strong> · current</div>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b>Peak</b><span id="peak">—</span></div>
+      <div class="stat"><b>Average</b><span id="average">—</span></div>
+      <div class="stat"><b>Downloaded</b><span id="downloaded">0 MB</span></div>
+      <div class="stat"><b>Elapsed</b><span id="elapsed">0.0 s</span></div>
+    </div>
+  </section>
+
+  <section class="panel chart-card">
+    <div class="chart-head">
+      <span>Throughput</span>
+      <span id="chartScale">— MB/s</span>
+    </div>
+    <canvas id="chart" aria-hidden="true"></canvas>
+    <div class="statusrow">
+      <span class="dot" id="dot"></span>
+      <span id="status" aria-live="polite">Ready</span>
+      <span class="spacer"></span>
+      <span class="progress"><i id="bar"></i></span>
+      <span id="percent">0%</span>
+    </div>
+  </section>
+
+  <p class="note">
+    Presets use Cloudflare's public speed endpoint. Speed is measured from the bytes
+    this browser actually receives, so it includes real network conditions. For
+    AnyGrab comparisons, paste the same direct media URL you download in the app.
+    <code>MB/s × 8 = Mbps</code>.
+  </p>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const preset = $("preset"), customUrl = $("customUrl"), limit = $("limit");
+  const runBtn = $("run"), dot = $("dot"), statusEl = $("status");
+  const valueEl = $("speedValue"), mbpsEl = $("speedMbps");
+  const peakEl = $("peak"), avgEl = $("average"), downEl = $("downloaded"), elapsedEl = $("elapsed");
+  const bar = $("bar"), percentEl = $("percent"), chartScale = $("chartScale");
+  const gauge = $("gauge"), chart = $("chart");
+
+  const MAX_POINTS = 150;
+  const SAMPLE_MS = 100;
+  let controller = null, running = false, timedOut = false;
+  let startedAt = 0, totalBytes = 0, contentLength = 0;
+  let speeds = [];            // windowed MB/s samples for the chart
+  let samples = [];           // { t, bytes } for the 1s window
+  let peak = 0, lastTick = 0, raf = 0, timer = 0, lastDraw = 0, frozenSpeed = 0;
+
+  const mb = (bytes) => bytes / 1e6;
+  const fmtSpeed = (v) => (v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2));
+  const fmtElapsed = (s) => (s >= 100 ? s.toFixed(0) : s.toFixed(1));
+  const fmtMB = (bytes) => {
+    const v = mb(bytes);
+    return v >= 1000 ? (v / 1000).toFixed(2) + " GB" : v >= 1 ? v.toFixed(1) + " MB" : (bytes / 1e3).toFixed(0) + " KB";
+  };
+
+  function pickUrl() {
+    if (preset.value === "custom") return customUrl.value.trim();
+    const bytes = Number(preset.value) * 1024 * 1024;
+    return `https://speed.cloudflare.com/__down?bytes=${bytes}&r=${Math.random().toString(36).slice(2)}`;
+  }
+
+  function setStatus(text, kind) {
+    statusEl.textContent = text;
+    dot.className = "dot" + (kind ? " " + kind : "");
+  }
+
+  function currentSpeed(nowSec) {
+    if (totalBytes <= 0) return 0;
+    const cutoff = nowSec - 1;
+    let base = null;
+    for (let i = samples.length - 1; i >= 0; i--) {
+      if (samples[i].t <= cutoff) { base = samples[i]; break; }
+    }
+    if (!base || nowSec <= base.t) {
+      const dt = Math.max(0.001, nowSec);
+      return totalBytes / dt / 1e6;
+    }
+    return (totalBytes - base.bytes) / Math.max(0.001, nowSec - base.t) / 1e6;
+  }
+
+  function resize(canvas, height) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = canvas.clientWidth || 400;
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(height * dpr);
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h: height };
+  }
+
+  function drawGauge(speed) {
+    const { ctx, w, h } = resize(gauge, 196);
+    const cx = w / 2, cy = h - 26;
+    const r = Math.min(w / 2 - 30, h - 54);
+    const start = Math.PI * 0.75, sweep = Math.PI * 1.5;
+    const nice = [5, 10, 25, 50, 100, 250, 500, 1000];
+    const top = Math.max(speed, peak);
+    let max = nice.find((n) => top <= n * 0.92) || 1000;
+
+    ctx.clearRect(0, 0, w, h);
+    ctx.lineWidth = 13;
+    ctx.lineCap = "round";
+
+    ctx.beginPath();
+    ctx.strokeStyle = "rgba(255,255,255,0.07)";
+    ctx.arc(cx, cy, r, start, start + sweep);
+    ctx.stroke();
+
+    const ratio = Math.min(1, Math.max(0, speed / max));
+    if (ratio > 0.004) {
+      const grad = ctx.createLinearGradient(cx - r, cy, cx + r, cy);
+      grad.addColorStop(0, "#6366f1");
+      grad.addColorStop(0.55, "#a855f7");
+      grad.addColorStop(1, "#22d3ee");
+      ctx.beginPath();
+      ctx.strokeStyle = grad;
+      ctx.shadowColor = "rgba(139,92,246,0.55)";
+      ctx.shadowBlur = 16;
+      ctx.arc(cx, cy, r, start, start + sweep * ratio);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    ctx.fillStyle = "rgba(255,255,255,0.28)";
+    ctx.font = "10px ui-monospace, Consolas, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("0", cx - r + 2, cy + 18);
+    ctx.fillText(max + " MB/s", cx + r - 8, cy + 18);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 5; i++) {
+      const a = start + (sweep * i) / 5;
+      const x1 = cx + Math.cos(a) * (r - 18), y1 = cy + Math.sin(a) * (r - 18);
+      const x2 = cx + Math.cos(a) * (r - 10), y2 = cy + Math.sin(a) * (r - 10);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    }
+  }
+
+  function drawChart() {
+    const { ctx, w, h } = resize(chart, 132);
+    ctx.clearRect(0, 0, w, h);
+    const pad = 4;
+    const max = Math.max(1, peak * 1.15);
+
+    ctx.strokeStyle = "rgba(255,255,255,0.055)";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const y = pad + ((h - pad * 2) * i) / 4;
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+    }
+
+    if (speeds.length < 2) {
+      chartScale.textContent = "— MB/s";
+      return;
+    }
+    chartScale.textContent = max.toFixed(0) + " MB/s";
+
+    const pts = speeds.map((v, i) => ({
+      x: (i / (MAX_POINTS - 1)) * w,
+      y: h - pad - (Math.min(v, max) / max) * (h - pad * 2),
+    }));
+
+    const grad = ctx.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, "rgba(99,102,241,0.34)");
+    grad.addColorStop(1, "rgba(34,211,238,0.02)");
+
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, h - pad);
+    for (const p of pts) ctx.lineTo(p.x, p.y);
+    ctx.lineTo(pts[pts.length - 1].x, h - pad);
+    ctx.closePath();
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.beginPath();
+    pts.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
+    const line = ctx.createLinearGradient(0, 0, w, 0);
+    line.addColorStop(0, "#818cf8");
+    line.addColorStop(0.55, "#c084fc");
+    line.addColorStop(1, "#22d3ee");
+    ctx.strokeStyle = line;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  function render() {
+    const now = (performance.now() - startedAt) / 1000;
+    const speed = running ? currentSpeed(now) : frozenSpeed;
+    if (running && speed > peak) peak = speed;
+
+    valueEl.textContent = fmtSpeed(speed);
+    mbpsEl.textContent = (speed * 8).toFixed(1) + " Mbps";
+    peakEl.textContent = peak > 0 ? fmtSpeed(peak) + " MB/s" : "—";
+
+    const avg = now > 0 ? mb(totalBytes) / now : 0;
+    avgEl.textContent = totalBytes > 0 ? fmtSpeed(avg) + " MB/s" : "—";
+    downEl.textContent = fmtMB(totalBytes);
+    elapsedEl.textContent = fmtElapsed(now) + " s";
+
+    const pct = contentLength > 0 ? Math.min(100, (totalBytes / contentLength) * 100) : null;
+    if (pct === null) {
+      percentEl.textContent = contentLength ? "0%" : "?";
+      bar.style.width = running ? "100%" : "0%";
+      bar.style.opacity = running ? "0.35" : "1";
+    } else {
+      percentEl.textContent = pct.toFixed(pct < 10 ? 1 : 0) + "%";
+      bar.style.width = pct + "%";
+      bar.style.opacity = "1";
+    }
+
+    if (running) {
+      drawGauge(speed);
+      if (now - lastDraw >= 0.1) {
+        lastDraw = now;
+        speeds.push(speed);
+        if (speeds.length > MAX_POINTS) speeds.shift();
+        drawChart();
+      }
+      raf = requestAnimationFrame(render);
+    } else {
+      drawGauge(speed);
+      drawChart();
+    }
+  }
+
+  function stop(reason) {
+    if (controller) controller.abort();
+    controller = null;
+    if (!running && reason !== "finish") return;
+    running = false;
+    clearTimeout(timer);
+    cancelAnimationFrame(raf);
+    const secs = (performance.now() - startedAt) / 1000;
+    frozenSpeed = currentSpeed(secs);
+    if (reason === "finish") setStatus(`Complete — ${fmtMB(totalBytes)} in ${fmtElapsed(secs)} s`, "done");
+    else if (reason === "time") { timedOut = true; setStatus(`Time limit reached — peak ${fmtSpeed(peak)} MB/s`, "done"); }
+    else if (reason === "stop") setStatus("Stopped", "");
+    else if (reason === "error") { /* message already set */ }
+    render();
+    runBtn.textContent = "Start test";
+    runBtn.classList.remove("stop");
+    preset.disabled = false;
+    customUrl.disabled = false;
+    limit.disabled = false;
+  }
+
+  async function run() {
+    const url = pickUrl();
+    if (!url) { setStatus("Enter a valid http(s) URL first", "err"); customUrl.focus(); return; }
+
+    controller = new AbortController();
+    running = true; timedOut = false;
+    startedAt = performance.now();
+    totalBytes = 0; contentLength = 0; speeds = []; samples = [{ t: 0, bytes: 0 }];
+    peak = 0; lastTick = 0; lastDraw = 0; frozenSpeed = 0;
+    setStatus("Connecting…", "live");
+    runBtn.textContent = "Stop";
+    runBtn.classList.add("stop");
+    preset.disabled = true;
+    customUrl.disabled = true;
+    limit.disabled = true;
+    valueEl.textContent = "0.0";
+    mbpsEl.textContent = "0.0 Mbps";
+    peakEl.textContent = "—"; avgEl.textContent = "—";
+    downEl.textContent = "0 MB"; elapsedEl.textContent = "0.0 s";
+    percentEl.textContent = "0%"; bar.style.width = "0%";
+    raf = requestAnimationFrame(render);
+
+    const limitSec = Number(limit.value) || 0;
+    if (limitSec > 0) {
+      timer = setTimeout(() => {
+        if (running) stop("time");
+      }, limitSec * 1000);
+    }
+
+    try {
+      const res = await fetch(url, { signal: controller.signal, cache: "no-store", mode: "cors" });
+      if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+      contentLength = Number(res.headers.get("content-length")) || 0;
+      setStatus("Downloading…", "live");
+
+      const reader = res.body.getReader();
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        const now = (performance.now() - startedAt) / 1000;
+        samples.push({ t: now, bytes: totalBytes });
+        if (samples.length > 200) samples.splice(0, samples.length - 200);
+
+        if (now - lastTick > 1.5 && totalBytes > 0) {
+          const live = currentSpeed(now);
+          if (live > peak) peak = live;
+          if (live < 0.02) setStatus("Stalled — waiting for data…", "live");
+          lastTick = now;
+        }
+        if (limitSec && now >= limitSec) { stop("time"); return; }
+        if (!running) return;
+      }
+      if (!running) return;
+      contentLength = totalBytes;
+      stop("finish");
+    } catch (err) {
+      if (!running && !timedOut) return;
+      if (err && err.name === "AbortError") {
+        if (running) stop("stop");
+        return;
+      }
+      running = false;
+      clearTimeout(timer);
+      cancelAnimationFrame(raf);
+      runBtn.textContent = "Start test";
+      runBtn.classList.remove("stop");
+      preset.disabled = false; customUrl.disabled = false; limit.disabled = false;
+      const msg = err instanceof TypeError
+        ? "Blocked or unreachable — check the URL, CORS, or your connection"
+        : (err && err.message) || "Download failed";
+      setStatus(msg, "err");
+      render();
+    }
+  }
+
+  runBtn.addEventListener("click", () => {
+    if (running) stop("stop");
+    else run();
+  });
+
+  preset.addEventListener("change", () => {
+    customUrl.hidden = preset.value !== "custom";
+    if (!customUrl.hidden) customUrl.focus();
+  });
+
+  window.addEventListener("resize", () => { if (!running) { drawGauge(peak); drawChart(); } });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !running) { e.preventDefault(); runBtn.click(); }
+    if (e.key === "Escape" && running) stop("stop");
+  });
+
+  drawGauge(0);
+  drawChart();
+  // Optional deep link for automated checks: speed-test.html?auto=1
+  if (new URLSearchParams(location.search).get("auto") === "1") {
+    setTimeout(() => { if (!running) runBtn.click(); }, 250);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+appId: com.anygrab.pro
+productName: AnyGrab Pro
+copyright: Copyright © 2026 AnyGrab
+asar: true
+compression: maximum
+npmRebuild: false
+# The UI is English-only; skip ~50 MB of unused Chromium locale packs.
+electronLanguages:
+  - en-US
+directories:
+  # Keep build output away from release/app so a file watcher (VS Code, indexer)
+  # holding an old app.asar cannot block the next packaging run.
+  output: release/pack
+  buildResources: build
+files:
+  - electron/**/*
+  - package.json
+  - "!node_modules/**/*"
+extraResources:
+  - from: dist
+    to: renderer
+  - from: server/dist/server.bundle.mjs
+    to: server/server.mjs
+  - from: server/binaries
+    to: binaries
+    filter:
+      - yt-dlp.exe
+      - ffmpeg.exe
+      - aria2c.exe
+  - from: public/icon.png
+    to: icon.png
+  - from: build/icon.ico
+    to: icon.ico
+win:
+  target:
+    - target: dir
+      arch:
+        - x64
+  icon: build/icon.ico
+  executableName: AnyGrab Pro
+  artifactName: ${productName}-${version}-${arch}.${ext}

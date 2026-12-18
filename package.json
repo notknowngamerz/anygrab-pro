@@ -1,0 +1,46 @@
+{
+  "name": "anygrab-pro",
+  "private": true,
+  "version": "1.0.0",
+  "description": "AnyGrab Pro — local-first universal video downloader",
+  "author": "AnyGrab",
+  "license": "MIT",
+  "type": "module",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "build:server": "node scripts/build-server.mjs",
+    "build:icon": "node scripts/make-icon.mjs",
+    "build:installer-art": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/make-installer-art.ps1",
+    "dist:win": "npm run build && npm run build:server && npm run build:icon && electron-builder --win --x64 --dir",
+    "installer": "node scripts/build-installer.mjs",
+    "installer:fast": "node scripts/build-installer.mjs --fast",
+    "release:clean": "node scripts/clean-release.mjs",
+    "dist": "npm run dist:win && npm run installer",
+    "electron": "electron ."
+  },
+  "dependencies": {
+    "clsx": "2.1.1",
+    "framer-motion": "^14.0.0",
+    "lucide-react": "^1.52.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6",
+    "tailwind-merge": "3.4.0",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.1.17",
+    "@types/node": "22.19.17",
+    "@types/react": "19.2.7",
+    "@types/react-dom": "19.2.3",
+    "@vitejs/plugin-react": "5.1.1",
+    "electron": "^45.6.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "tailwindcss": "4.1.17",
+    "typescript": "5.9.3",
+    "vite": "7.3.2"
+  }
+}
